@@ -87,6 +87,9 @@ To run the server, you'll need:
     1. Must match device configuration
     2. Must match MySQL/MariaDB configuration
 
+    !!! note "Private token scope"
+        `gateway.private_token` is required to create **new accounts** (the **Sign Up** flow). An existing account can register additional devices with its username and password (**Sign In**) or a one-time login code (**By Code**) without the private token.
+
     !!! important "Configuration Location"
         By default, the application looks for `config.yml` in the current working directory.
         Alternatively, you can set the `CONFIG_PATH` environment variable to specify a custom path to the configuration file.
@@ -175,7 +178,7 @@ To run the server, you'll need:
     ```
 
 !!! info "Automatic Registration"
-    After configuring the API URL and private token, tapping **Start Service** opens the registration dialog. Confirming the default **Sign Up** tab completes registration automatically - username and password are generated on the first successful connection to the server.
+    After configuring the API URL and private token, tapping **Start Service** opens the registration dialog. Confirming the default **Sign Up** tab completes registration automatically - username and password are generated on the first successful connection to the server. Existing accounts can instead use the **Sign In** or **By Code** tabs; neither requires the private token.
 
 ### Using the API 📡
 

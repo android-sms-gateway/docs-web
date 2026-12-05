@@ -68,3 +68,9 @@ To send messages or interact with your private server from external applications
 
 !!! note "URL Path Difference"
     The cloud server uses `https://api.sms-gate.app/3rdparty/v1/messages` because the domain already contains `api`. With a private server, you need `/api/3rdparty/v1/...`.
+
+## 🔐 Does private mode require the private token to enroll a device?
+
+Only for **new accounts**. The **Sign Up** flow needs `gateway.private_token`. Existing accounts can register additional devices with their username and password (**Sign In**) or a one-time login code (**By Code**) — the private token isn't required for those flows.
+
+The account username/password is the same credential used by the `/api/3rdparty/v1` API, so it already grants account-owner access (send messages, read the inbox, manage devices). Scope it like an owner credential.
