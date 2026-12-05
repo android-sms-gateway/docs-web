@@ -164,6 +164,30 @@ location / {
   <figcaption>Android app configured for a private server</figcaption>
 </figure>
 
+### SSE (Event Stream) Configuration
+
+The Android app can keep a long-lived Server-Sent Events connection open at `/api/mobile/v1/events` to receive messages in real time. A reverse proxy must not buffer this response and must keep it open while the server sends keepalives (every 15 seconds by default).
+
+```nginx title="Nginx SSE Configuration"
+location /api/mobile/v1/events {
+    proxy_pass http://localhost:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 1h;
+}
+```
+
+!!! warning "Do not buffer SSE"
+    If `proxy_buffering` stays on, events may arrive in bursts or the stream may stall. The server also sends `X-Accel-Buffering: no`, but an explicit `proxy_buffering off;` is more reliable. Keep `proxy_read_timeout` well above the keepalive interval (`SSE__KEEP_ALIVE_PERIOD_SECONDS`, 15s by default). The Android app treats 60 seconds of silence as a dead stream and reconnects, so keep the keepalive interval below 60 seconds, with enough margin for scheduling or network delay; raising the keepalive to or above 60 seconds also requires raising the app's read timeout.
+
+### VPN and Split Tunneling
+
+If the private server is reachable only through a VPN (Tailscale, WireGuard, etc.), keep the server route stable. With split tunneling, the device may send some traffic through the tunnel and some directly; if the route changes while the SSE stream is open, the connection can hang without a TCP reset. The Android app detects a stalled stream after 60 seconds and reconnects, but configuring the server's domain or IP to always use the tunnel (or always bypass it) avoids the drop.
+
 ### Advanced Configuration
 
 For SSL termination and advanced routing scenarios, consider:
@@ -172,7 +196,7 @@ For SSL termination and advanced routing scenarios, consider:
 - Configuring proper timeout values
 - Adding security headers
 - Setting up rate limiting
-- Implementing proxying for SSE connections
+- Implementing proxying for SSE connections (see [SSE Configuration](#sse-event-stream-configuration))
 
 !!! warning "Rate limiting is not built in"
     The server does not throttle authentication attempts itself. Deployments must enforce request rate limiting at the reverse proxy (the reference Docker Swarm/Traefik deployment ships per-router limits). Without an edge limiter, account credentials can be brute-forced.
