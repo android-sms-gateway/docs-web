@@ -123,6 +123,9 @@ To run the server, you'll need:
 
     See [`Reverse Proxy Configuration`](../features/private-server.md#reverse-proxy-configuration) for setup details and advanced options.
 
+    !!! warning "Using SSE?"
+        The Android app's real-time mode keeps a long-lived SSE connection open. Add the SSE-specific proxy directives from [SSE Configuration](../features/private-server.md#sse-event-stream-configuration); without them, events may be buffered or the stream may stall.
+
 !!! success "Verification"
     Test server accessibility:
     ```sh title="Health Check Verification"
