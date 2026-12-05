@@ -173,7 +173,7 @@ location /api/mobile/v1/events {
 ```
 
 !!! warning "Do not buffer SSE"
-    If `proxy_buffering` stays on, events may arrive in bursts or the stream may stall. The server also sends `X-Accel-Buffering: no`, but an explicit `proxy_buffering off;` is more reliable. Keep `proxy_read_timeout` well above the keepalive interval (`SSE__KEEP_ALIVE_PERIOD_SECONDS`, 15s by default). The Android app treats 60 seconds of silence as a dead stream and reconnects, so do not raise the keepalive above 60 seconds without also raising the app's read timeout.
+    If `proxy_buffering` stays on, events may arrive in bursts or the stream may stall. The server also sends `X-Accel-Buffering: no`, but an explicit `proxy_buffering off;` is more reliable. Keep `proxy_read_timeout` well above the keepalive interval (`SSE__KEEP_ALIVE_PERIOD_SECONDS`, 15s by default). The Android app treats 60 seconds of silence as a dead stream and reconnects, so keep the keepalive interval below 60 seconds, with enough margin for scheduling or network delay; raising the keepalive to or above 60 seconds also requires raising the app's read timeout.
 
 ### VPN and Split Tunneling
 
