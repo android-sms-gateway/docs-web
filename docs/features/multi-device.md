@@ -12,6 +12,9 @@ The app supports multiple devices for a single account in **Cloud** or **Private
 
 The dialog cannot be dismissed by tapping outside; tap **Cancel** to abort without starting the service.
 
+!!! note "Private Server mode"
+    On a private server, the private token is required only for **Sign Up** (creating a new account). **Sign In** and **By Code** enroll a device into an existing account using that account's credentials, so the private token is not needed for those flows. The account credentials are account-owner credentials — the same pair used by the `/api/3rdparty/v1` API — so share them as such.
+
 === ":material-account-key: Username & Password"
     !!! tip
         Use this method for trusted devices, which will have full access to the account.

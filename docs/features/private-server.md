@@ -58,6 +58,15 @@ flowchart
 === "📦 With Helm"
     - Kubernetes cluster with Helm 3+
 
+## 🔐 Registration Authorization
+
+In private mode the server distinguishes two registration paths:
+
+- **New account (Sign Up)**: requires the `gateway.private_token`.
+- **Existing account (Sign In / By Code)**: authenticated with the account's username and password, or a one-time login code generated from an already-registered device. The private token is not required.
+
+The account credentials are account-owner credentials: they are the same pair used by the `/api/3rdparty/v1` API and already grant full access to the account's devices and messages. Treat them accordingly when sharing API access.
+
 ## 📦 Installation Methods
 
 === "🐳 With Docker"
@@ -164,6 +173,9 @@ For SSL termination and advanced routing scenarios, consider:
 - Adding security headers
 - Setting up rate limiting
 - Implementing proxying for SSE connections
+
+!!! warning "Rate limiting is not built in"
+    The server does not throttle authentication attempts itself. Deployments must enforce request rate limiting at the reverse proxy (the reference Docker Swarm/Traefik deployment ships per-router limits). Without an edge limiter, account credentials can be brute-forced.
 
 ## Message Queue Limits
 
