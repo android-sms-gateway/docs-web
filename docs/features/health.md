@@ -59,6 +59,18 @@ The SMSGate provides healthcheck endpoints for monitoring the health of the app.
           "observedValue": 0,
           "status": "pass"
         },
+        "signal:level": {
+          "description": "Cellular signal level, from 0 (none) to 4 (full)",
+          "observedUnit": "level",
+          "observedValue": 3,
+          "status": "pass"
+        },
+        "signal:dbm": {
+          "description": "Cellular signal strength",
+          "observedUnit": "dBm",
+          "observedValue": -85,
+          "status": "pass"
+        },
         "battery:level": {
           "description": "Battery level in percent",
           "observedUnit": "percent",
@@ -95,12 +107,15 @@ The SMSGate provides healthcheck endpoints for monitoring the health of the app.
         * 3: Mobile3G
         * 4: Mobile4G
         * 5: Mobile5G
+    - **signal:level**: Cellular signal level from 0 (none) to 4 (full). Reported on Android 9+ (API 28) when the device exposes signal strength.
+    - **signal:dbm**: Raw cellular signal strength in dBm. Reported on Android 10+ (API 29) when the first cell signal provides a valid value.
     - **battery:level**: The battery level in percent. `warn` when less than 25% and `fail` when less than 10%.
     - **battery:charging**: The status of charging as bit flags. For example, if the device is charging via USB, the value will be `1 + 4 = 5`.
         * 0: Not charging
         * 1: Charging
         * 2: AC charger connected
         * 4: USB charger connected
+        * 8: Wireless charger connected
 
 === "⚙️ Cloud and Private Server Modes"
 
@@ -198,6 +213,18 @@ Example payload:
           "description": "Cellular network type",
           "observedUnit": "index",
           "observedValue": 0,
+          "status": "pass"
+        },
+        "signal:level": {
+          "description": "Cellular signal level, from 0 (none) to 4 (full)",
+          "observedUnit": "level",
+          "observedValue": 3,
+          "status": "pass"
+        },
+        "signal:dbm": {
+          "description": "Cellular signal strength",
+          "observedUnit": "dBm",
+          "observedValue": -85,
           "status": "pass"
         },
         "battery:level": {
