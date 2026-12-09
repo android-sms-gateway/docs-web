@@ -109,7 +109,7 @@ View all registered devices with online/offline status badges and last-seen time
 
 <figure markdown>
   ![Devices Management](../assets/dashboard/dashboard-devices.png){ width="800" align=center }
-  <figcaption>Registered devices with status and last-seen timestamps</figcaption>
+  <figcaption>Registered devices with state, status and last-seen timestamps</figcaption>
 </figure>
 
 ### 🌐 Webhook Management
