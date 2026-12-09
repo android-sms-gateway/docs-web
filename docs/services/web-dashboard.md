@@ -105,7 +105,7 @@ The main dashboard provides an aggregated view of your gateway:
 
 ### 📱 Device Management
 
-View all registered devices with online/offline status badges and last-seen timestamps. Devices with a public key show an **E2E** badge and, when available, their key version. The badge indicates key availability; messages composed in the dashboard are not end-to-end encrypted. Remove devices with a confirmation dialog.
+View all registered devices with online/offline status badges and last-seen timestamps. Devices with a public key show an **E2E** badge and, when available, their key version. The badge indicates key availability; messages composed in the dashboard are not end-to-end encrypted. Use the state control to switch a device between **Active** and **Disabled** — Disabled devices are excluded from message selection. Remove devices with a confirmation dialog.
 
 <figure markdown>
   ![Devices Management](../assets/dashboard/dashboard-devices.png){ width="800" align=center }
