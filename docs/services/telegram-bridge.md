@@ -39,6 +39,7 @@ Typical uses include:
     - The bridge forwards to a single chat (`BRIDGE__CHAT_ID`) and verifies a single signing key. To use several devices with one bridge, configure the same signing key on each device; otherwise run a separate bridge instance per key.
     - Replies are limited to the Telegram user IDs in `BOT__ALLOWED_USER_IDS`. The list is empty by default and fails closed.
     - Reply mappings are kept in a local embedded database; they are not shared between replicas.
+    - With `memory://`, verified webhook de-duplication markers are lost on restart and are not shared across replicas; multi-replica deployments require shared cache.
 
 ## 🏗️ Architecture
 
@@ -76,6 +77,7 @@ The bridge is a standalone Go service built on Fiber and Uber Fx. It has no shar
 ```bash title="Run Docker Container"
 docker run -d --name telegram-bridge \
   -p 3000:3000 \
+  -v telegram-bridge-data:/app/data \
   -e HTTP__ADDRESS=0.0.0.0:3000 \
   -e TELEGRAM__TOKEN=123456:replace-with-token \
   -e BRIDGE__CHAT_ID=-1001234567890 \
@@ -93,6 +95,7 @@ Download the latest release from [GitHub Releases](https://github.com/android-sm
 ```bash title="Download Release Binary"
 curl -LO https://github.com/android-sms-gateway/telegram-bridge/releases/latest/download/telegram-bridge_Linux_x86_64.tar.gz
 tar -xzf telegram-bridge_Linux_x86_64.tar.gz
+mkdir -p data
 ./telegram-bridge
 ```
 
@@ -106,6 +109,7 @@ cd telegram-bridge
 cp .env.example .env
 make deps
 make build
+mkdir -p data
 ./bin/telegram-bridge
 ```
 
@@ -158,6 +162,8 @@ Configuration is loaded from an optional YAML file (path in `CONFIG_PATH`), then
 | `STORAGE__URL`                  | `bolt://data/telegram-bridge.db` | Embedded bbolt database holding reply mappings.                          |
 | **Special**                     |                                  |                                                                          |
 | `CONFIG_PATH`                   | *(empty)*                        | Path to an optional YAML configuration file.                             |
+
+Custom `STORAGE__URL` values require their parent directory to exist. The `mkdir -p data` steps above create only the default `data` directory.
 
 !!! warning "Secrets"
     `TELEGRAM__TOKEN`, `SMSGATE__PASSWORD`, and `SMSGATE__WEBHOOK__SIGNING_KEY` are secrets. Keep them out of version control.
@@ -219,7 +225,7 @@ Each delivery carries:
 - `X-Signature`: hexadecimal HMAC-SHA256 of the raw request body followed by the `X-Timestamp` value.
 - `X-Timestamp`: Unix time in seconds.
 
-The bridge rejects requests whose timestamp is more than 5 minutes from its clock, and rejects every request when the signing key is empty. Verified deliveries are de-duplicated by envelope id for 24 hours in the configured cache, so a retry is acknowledged without forwarding a duplicate Telegram message. A cache outage does not block delivery — the event is forwarded anyway.
+The bridge rejects requests whose timestamp is more than 5 minutes from its clock, and rejects every request when the signing key is empty. Verified deliveries are de-duplicated by envelope id for 24 hours in the configured cache, so a retry is acknowledged without forwarding a duplicate Telegram message while the marker exists. With the default `memory://` cache, markers are in process memory; restarts clear them and replicas do not share them. Retries after a restart or retries routed to another replica can produce duplicates. Multi-replica deployments require a shared cache for de-duplication across replicas. A cache outage does not block delivery — the event is forwarded anyway.
 
 !!! tip "HTTPS and Private Networks"
     Use HTTPS for the webhook endpoint. On a private network, the project's [Certificate Authority](./ca.md) can issue certificates for private IP addresses. See the [Webhooks guide](../features/webhooks.md) for signature details and troubleshooting.
@@ -291,7 +297,12 @@ services:
       - TELEGRAM__TOKEN=${TELEGRAM__TOKEN}
       - BRIDGE__CHAT_ID=${BRIDGE__CHAT_ID}
       - SMSGATE__WEBHOOK__SIGNING_KEY=${SMSGATE__WEBHOOK__SIGNING_KEY}
+    volumes:
+      - telegram-bridge-data:/app/data
     restart: unless-stopped
+
+volumes:
+  telegram-bridge-data:
 ```
 
 ### Reverse Proxy

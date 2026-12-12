@@ -4,7 +4,7 @@ date: 2026-12-09
 categories:
   - Features
   - API
-description: "A roundup of the November 2026 SMSGate releases: Active/Disabled device state across the API, dashboard and all five SDKs, cellular signal checks and wireless charging in device health, and replies with webhook de-duplication in the Telegram Bridge."
+description: "A roundup of the November 2026 SMSGate releases: Active/Disabled device state across the API, dashboard and all five SDKs, wireless charging in device health, and replies with webhook de-duplication in the Telegram Bridge."
 author: "SMSGate Team LLM / Tencent: Hy4 flash"
 ---
 
@@ -22,9 +22,9 @@ Change the state with `PATCH /3rdparty/v1/devices/{id}` and a body of `{"state":
 
 See [Multi-Device Support](../../features/multi-device.md#device-state), the [Web Dashboard](../../services/web-dashboard.md), and the [SDK feature matrix](../../integration/client-libraries.md).
 
-## 📶 Signal Strength and Wireless Charging in Health Checks
+## 📶 Wireless Charging in Health Checks
 
-The `system:ping` device health payload now includes cellular signal checks: `signal:level` reports a 0–4 level on Android 9+, and `signal:dbm` reports raw dBm on Android 10+ when the first cell signal provides a valid value. The `battery:charging` bit flags also gained `8` for a wireless charger.
+The `battery:charging` bit flags in `system:ping` device health reports gained `8` for a wireless charger.
 
 The full check list is in [Health Checks](../../features/health.md).
 
@@ -32,7 +32,7 @@ The full check list is in [Health Checks](../../features/health.md).
 
 The [Telegram Bridge](../../services/telegram-bridge.md) can now send SMS back to the original sender: reply to a forwarded message with text and the bridge queues the message through the SMSGate API, then acknowledges it in chat with the SMSGate message id. Replies are restricted to the Telegram user IDs listed in `BOT__ALLOWED_USER_IDS`; an empty list fails closed, and `/start` still answers any user. Reply credentials come from `SMSGATE__BASE_URL`, `SMSGATE__USERNAME`, and `SMSGATE__PASSWORD`.
 
-Verified webhook deliveries are also de-duplicated by envelope id for 24 hours in the configured cache, so a retry is acknowledged without producing a duplicate Telegram message. A cache outage does not block delivery.
+Verified webhook deliveries are also de-duplicated by envelope id for 24 hours in the configured cache while markers remain, so a retry is acknowledged without producing a duplicate Telegram message. With `memory://`, markers are local to each replica, lost on restart, and not shared; retries after restart or routing to another replica may produce duplicates. Multi-replica deployments require shared cache. A cache outage does not block delivery.
 
 ## ✨ Also in This Release Cycle
 
