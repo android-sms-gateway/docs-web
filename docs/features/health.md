@@ -101,6 +101,7 @@ The SMSGate provides healthcheck endpoints for monitoring the health of the app.
         * 1: Charging
         * 2: AC charger connected
         * 4: USB charger connected
+        * 8: Wireless charger connected
 
 === "⚙️ Cloud and Private Server Modes"
 

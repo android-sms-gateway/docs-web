@@ -187,6 +187,7 @@ All scopes follow the pattern: `resource:action`
 | Scope            | Description                                    | Access Level |
 | ---------------- | ---------------------------------------------- | ------------ |
 | `devices:list`   | Permission to list and view registered devices | Read         |
+| `devices:update` | Permission to update registered devices        | Write        |
 | `devices:delete` | Permission to remove/unregister devices        | Delete       |
 
 #### Webhooks Scopes
@@ -241,10 +242,11 @@ All scopes follow the pattern: `resource:action`
 
 #### Devices API
 
-| Endpoint                   | Method | Required Scope   | Description   |
-| -------------------------- | ------ | ---------------- | ------------- |
-| `/3rdparty/v1/devices`     | GET    | `devices:list`   | List devices  |
-| `/3rdparty/v1/devices/:id` | DELETE | `devices:delete` | Remove device |
+| Endpoint                   | Method | Required Scope   | Description       |
+| -------------------------- | ------ | ---------------- | ----------------- |
+| `/3rdparty/v1/devices`     | GET    | `devices:list`   | List devices      |
+| `/3rdparty/v1/devices/:id` | PATCH  | `devices:update` | Update device     |
+| `/3rdparty/v1/devices/:id` | DELETE | `devices:delete` | Remove device     |
 
 #### Webhooks API
 
