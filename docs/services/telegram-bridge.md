@@ -1,6 +1,6 @@
 # 🤖 Telegram Bridge
 
-The Telegram Bridge is a standalone service that receives SMSGate webhooks and forwards incoming SMS messages to a Telegram chat. Point the SMSGate webhook at this service and let it relay each `sms:received` event — no mailbox polling or custom integration code required.
+The Telegram Bridge is a standalone service that receives SMSGate webhooks and forwards incoming SMS messages to a Telegram chat. Point the SMSGate webhook at this service and let it relay each `sms:received` event — no mailbox polling or custom integration code required. You can also reply to a forwarded message in Telegram to send an SMS back to the original sender.
 
 ```mermaid
 sequenceDiagram
@@ -8,6 +8,7 @@ sequenceDiagram
     participant Bridge as Telegram Bridge
     participant Telegram as Telegram Bot API
     participant Chat as Telegram Chat
+    participant Gateway as SMSGate API
 
     Device->>Device: Incoming SMS
     Device->>Bridge: POST /api/v1/webhook (signed)
@@ -15,6 +16,9 @@ sequenceDiagram
     Bridge->>Telegram: sendMessage (HTML)
     Telegram->>Chat: New message from ...
     Bridge-->>Device: 200 {"status":"ok"}
+    Chat->>Bridge: Reply to forwarded message (allowed users)
+    Bridge->>Gateway: POST /3rdparty/v1/messages
+    Bridge-->>Chat: Sent to ... (SMSGate message id: ...)
 ```
 
 ## 📖 Overview
@@ -31,10 +35,11 @@ Typical uses include:
     SMSGate does not operate a public Telegram Bridge instance. Run the service yourself wherever it can receive SMSGate webhooks and reach the Telegram Bot API.
 
 !!! note "Current limitations"
-    - Only `sms:received` events are forwarded. Sending SMS from Telegram replies is not implemented yet.
+    - Only `sms:received` events are forwarded into Telegram; other SMSGate events are ignored.
     - The bridge forwards to a single chat (`BRIDGE__CHAT_ID`) and verifies a single signing key. To use several devices with one bridge, configure the same signing key on each device; otherwise run a separate bridge instance per key.
-    - The bridge does not persist state or deduplicate retried webhooks.
-    - `SMSGATE__BASE_URL`, `SMSGATE__USERNAME`, `SMSGATE__PASSWORD`, and `STORAGE__URL` are reserved for planned features and are not consumed yet.
+    - Replies are limited to the Telegram user IDs in `BOT__ALLOWED_USER_IDS`. The list is empty by default and fails closed.
+    - Reply mappings are kept in a local embedded database; they are not shared between replicas.
+    - With `memory://`, verified webhook de-duplication markers are lost on restart and are not shared across replicas; multi-replica deployments require shared cache.
 
 ## 🏗️ Architecture
 
@@ -72,6 +77,7 @@ The bridge is a standalone Go service built on Fiber and Uber Fx. It has no shar
 ```bash title="Run Docker Container"
 docker run -d --name telegram-bridge \
   -p 3000:3000 \
+  -v telegram-bridge-data:/app/data \
   -e HTTP__ADDRESS=0.0.0.0:3000 \
   -e TELEGRAM__TOKEN=123456:replace-with-token \
   -e BRIDGE__CHAT_ID=-1001234567890 \
@@ -89,6 +95,7 @@ Download the latest release from [GitHub Releases](https://github.com/android-sm
 ```bash title="Download Release Binary"
 curl -LO https://github.com/android-sms-gateway/telegram-bridge/releases/latest/download/telegram-bridge_Linux_x86_64.tar.gz
 tar -xzf telegram-bridge_Linux_x86_64.tar.gz
+mkdir -p data
 ./telegram-bridge
 ```
 
@@ -102,6 +109,7 @@ cd telegram-bridge
 cp .env.example .env
 make deps
 make build
+mkdir -p data
 ./bin/telegram-bridge
 ```
 
@@ -126,27 +134,39 @@ make build
 
 Configuration is loaded from an optional YAML file (path in `CONFIG_PATH`), then an optional `.env` file in the working directory, then the real process environment variables. Later sources override earlier ones. Key names use `__` for nesting and are case-insensitive.
 
-| Variable                        | Default           | Description                                                              |
-| ------------------------------- | ----------------- | ------------------------------------------------------------------------ |
-| **HTTP**                        |                   |                                                                          |
-| `HTTP__ADDRESS`                 | `127.0.0.1:3000`  | Address the HTTP server binds to.                                        |
-| `HTTP__PROXY_HEADER`            | `X-Forwarded-For` | Header used to resolve the real client IP behind a proxy.                |
-| `HTTP__PROXIES`                 | `[]`              | JSON array of trusted proxy IPs.                                         |
-| `HTTP__OPENAPI__ENABLED`        | `true`            | Serve the Swagger UI and API document under `/api/v1/docs`.              |
-| `HTTP__OPENAPI__PUBLIC_HOST`    | *(empty)*         | Host advertised in the OpenAPI document; inferred when empty.            |
-| `HTTP__OPENAPI__PUBLIC_PATH`    | *(empty)*         | Base path advertised in the OpenAPI document; inferred when empty.       |
-| **Telegram**                    |                   |                                                                          |
-| `TELEGRAM__TOKEN`               | *(empty)*         | Bot token from @BotFather. Required.                                     |
-| `TELEGRAM__PROXY_URL`           | *(empty)*         | SOCKS5 proxy for Telegram traffic (`socks5://` or `socks5h://` only).    |
-| **Bridge**                      |                   |                                                                          |
-| `BRIDGE__CHAT_ID`               | `0`               | Telegram chat that receives forwarded messages. Zero means unconfigured. |
-| **SMSGate**                     |                   |                                                                          |
-| `SMSGATE__WEBHOOK__SIGNING_KEY` | *(empty)*         | Signing key shared with the SMSGate app. Empty rejects all webhooks.     |
-| **Special**                     |                   |                                                                          |
-| `CONFIG_PATH`                   | *(empty)*         | Path to an optional YAML configuration file.                             |
+| Variable                        | Default                          | Description                                                              |
+| ------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| **HTTP**                        |                                  |                                                                          |
+| `HTTP__ADDRESS`                 | `127.0.0.1:3000`                 | Address the HTTP server binds to.                                        |
+| `HTTP__PROXY_HEADER`            | `X-Forwarded-For`                | Header used to resolve the real client IP behind a proxy.                |
+| `HTTP__PROXIES`                 | `[]`                             | JSON array of trusted proxy IPs.                                         |
+| `HTTP__OPENAPI__ENABLED`        | `true`                           | Serve the Swagger UI and API document under `/api/v1/docs`.              |
+| `HTTP__OPENAPI__PUBLIC_HOST`    | *(empty)*                        | Host advertised in the OpenAPI document; inferred when empty.            |
+| `HTTP__OPENAPI__PUBLIC_PATH`    | *(empty)*                        | Base path advertised in the OpenAPI document; inferred when empty.       |
+| **Telegram**                    |                                  |                                                                          |
+| `TELEGRAM__TOKEN`               | *(empty)*                        | Bot token from @BotFather. Required.                                     |
+| `TELEGRAM__PROXY_URL`           | *(empty)*                        | SOCKS5 proxy for Telegram traffic (`socks5://` or `socks5h://` only).    |
+| **Bridge**                      |                                  |                                                                          |
+| `BRIDGE__CHAT_ID`               | `0`                              | Telegram chat that receives forwarded messages. Zero means unconfigured. |
+| **SMSGate**                     |                                  |                                                                          |
+| `SMSGATE__WEBHOOK__SIGNING_KEY` | *(empty)*                        | Signing key shared with the SMSGate app. Empty rejects all webhooks.     |
+| `SMSGATE__BASE_URL`             | *(empty)*                        | SMSGate API base URL for replies; empty uses the public API.             |
+| `SMSGATE__USERNAME`             | *(empty)*                        | Basic-auth user for the reply path.                                      |
+| `SMSGATE__PASSWORD`             | *(empty)*                        | Basic-auth password for the reply path. Secret.                          |
+| **Bot**                         |                                  |                                                                          |
+| `BOT__ALLOWED_USER_IDS`         | `[]`                             | JSON array of Telegram user IDs allowed to reply. Empty fails closed.    |
+| **Cache**                       |                                  |                                                                          |
+| `CACHE__URL`                    | `memory://`                      | Cache backend for webhook de-duplication by envelope id.                 |
+| `CACHE__SWEEP_INTERVAL`         | `1m`                             | How often expired cache entries are evicted.                             |
+| **Storage**                     |                                  |                                                                          |
+| `STORAGE__URL`                  | `bolt://data/telegram-bridge.db` | Embedded bbolt database holding reply mappings.                          |
+| **Special**                     |                                  |                                                                          |
+| `CONFIG_PATH`                   | *(empty)*                        | Path to an optional YAML configuration file.                             |
+
+Custom `STORAGE__URL` values require their parent directory to exist. The `mkdir -p data` steps above create only the default `data` directory.
 
 !!! warning "Secrets"
-    `TELEGRAM__TOKEN` and `SMSGATE__WEBHOOK__SIGNING_KEY` are secrets. Keep them out of version control.
+    `TELEGRAM__TOKEN`, `SMSGATE__PASSWORD`, and `SMSGATE__WEBHOOK__SIGNING_KEY` are secrets. Keep them out of version control.
 
 `CONFIG_PATH`, `DEBUG`, and `TZ` are read directly from the process environment, so set them in your shell rather than in `.env`.
 
@@ -164,8 +184,21 @@ bridge:
   chat_id: -1001234567890
 
 smsgate:
+  base_url: https://api.sms-gate.app/3rdparty/v1
+  username: "change-me"
+  password: "change-me"
   webhook:
     signing_key: "replace-with-signing-key"
+
+bot:
+  allowed_user_ids: [123456789]
+
+cache:
+  url: memory://
+  sweep_interval: 1m
+
+storage:
+  url: bolt://data/telegram-bridge.db
 ```
 
 ## 🔐 Webhook Setup
@@ -192,10 +225,18 @@ Each delivery carries:
 - `X-Signature`: hexadecimal HMAC-SHA256 of the raw request body followed by the `X-Timestamp` value.
 - `X-Timestamp`: Unix time in seconds.
 
-The bridge rejects requests whose timestamp is more than 5 minutes from its clock, and rejects every request when the signing key is empty. Delivery is at-least-once, and the bridge does not deduplicate retried webhooks, so retries can produce duplicate Telegram messages.
+The bridge rejects requests whose timestamp is more than 5 minutes from its clock, and rejects every request when the signing key is empty. Verified deliveries are de-duplicated by envelope id for 24 hours in the configured cache, so a retry is acknowledged without forwarding a duplicate Telegram message while the marker exists. With the default `memory://` cache, markers are in process memory; restarts clear them and replicas do not share them. Retries after a restart or retries routed to another replica can produce duplicates. Multi-replica deployments require a shared cache for de-duplication across replicas. A cache outage does not block delivery — the event is forwarded anyway.
 
 !!! tip "HTTPS and Private Networks"
     Use HTTPS for the webhook endpoint. On a private network, the project's [Certificate Authority](./ca.md) can issue certificates for private IP addresses. See the [Webhooks guide](../features/webhooks.md) for signature details and troubleshooting.
+
+## ↩️ Replying from Telegram
+
+Reply to a message the bridge forwarded into Telegram, with text as the reply body, and the bridge queues an SMS back to the original sender through the SMSGate API. A queued send is acknowledged with `Sent to <phone> (SMSGate message id: <id>)`. A reply without text, or to a message that is no longer mapped, gets a short explanation instead.
+
+Replies are restricted to the numeric Telegram user IDs in `BOT__ALLOWED_USER_IDS`. An empty list fails closed: no reply can send an SMS, and a startup warning names the setting. `/start` still answers any user. The mapping from Telegram message to sender is stored in the embedded bbolt database with an expiry, so replying to an old message reports that it is no longer a forwarded SMS.
+
+Reply credentials come from `SMSGATE__BASE_URL`, `SMSGATE__USERNAME`, and `SMSGATE__PASSWORD`. Missing credentials do not stop webhook forwarding — only the reply path fails.
 
 ## 🧪 Testing the Webhook
 
@@ -256,7 +297,12 @@ services:
       - TELEGRAM__TOKEN=${TELEGRAM__TOKEN}
       - BRIDGE__CHAT_ID=${BRIDGE__CHAT_ID}
       - SMSGATE__WEBHOOK__SIGNING_KEY=${SMSGATE__WEBHOOK__SIGNING_KEY}
+    volumes:
+      - telegram-bridge-data:/app/data
     restart: unless-stopped
+
+volumes:
+  telegram-bridge-data:
 ```
 
 ### Reverse Proxy

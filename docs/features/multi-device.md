@@ -88,6 +88,12 @@ On a registered device, :gear: **Settings → Cloud Server → Credentials** off
 
 ## ⚙️ Device Management
 
+### 🔘 Device State
+
+Each device has a state of `Active` or `Disabled`. Only **Active** devices are selected when a message is sent without an explicit `deviceId`; Disabled devices stay registered but are skipped by message distribution. New registrations default to `Active`.
+
+The device listing includes the current `state`. Change it with the [Set Device State](#api-endpoints) endpoint below, or with the state toggle in the [Web Dashboard](../services/web-dashboard.md#device-management).
+
 ### API Endpoints
 
 === ":material-api: List Devices"
@@ -105,6 +111,15 @@ On a registered device, :gear: **Settings → Cloud Server → Credentials** off
       -u "username:password"
     ```
     [API Documentation](https://api.sms-gate.app/#/User/delete_3rdparty_v1_devices__id_)
+
+=== ":material-toggle-switch: Set Device State"
+    ```bash
+    curl -X PATCH \
+      https://api.sms-gate.app/3rdparty/v1/devices/DEVICE_ID \
+      -u "username:password" \
+      --json '{"state": "Disabled"}'
+    ```
+    Use `{"state": "Active"}` to include the device in message selection again.
 
 !!! danger "Device Removal Warning"
     Deleting a device will remove all associated messages, including pending ones. This action cannot be undone.
