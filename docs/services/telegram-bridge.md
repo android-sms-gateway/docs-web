@@ -38,12 +38,13 @@ Typical uses include:
     - Only `sms:received` events are forwarded into Telegram; other SMSGate events are ignored.
     - The bridge forwards to a single chat (`BRIDGE__CHAT_ID`) and verifies a single signing key. To use several devices with one bridge, configure the same signing key on each device; otherwise run a separate bridge instance per key.
     - Replies are limited to the Telegram user IDs in `BOT__ALLOWED_USER_IDS`. The list is empty by default and fails closed.
-    - Reply mappings are kept in a local embedded database; they are not shared between replicas.
-    - With `memory://`, verified webhook de-duplication markers are lost on restart and are not shared across replicas; multi-replica deployments require shared cache.
+    - Telegram replies require SMSGate API credentials (`SMSGATE__BASE_URL`, `SMSGATE__USERNAME`, `SMSGATE__PASSWORD`); forwarding keeps working without them — only replies fail.
+    - Reply mappings live in the bbolt file at `STORAGE__URL`, expire after 7 days, and are not shared between replicas; preserve that file across restarts to keep replies routable.
+    - Event de-duplication is best-effort: markers live for 24 hours in the cache backend; the default in-memory cache (`CACHE__URL=memory://`) loses them on restart and is not shared across replicas, so multi-replica deployments require a shared cache.
 
 ## 🏗️ Architecture
 
-The bridge is a standalone Go service built on Fiber and Uber Fx. It has no shared database and talks to Telegram through the Bot API. It polls Telegram for bot updates, so the Android device only needs to reach the bridge's webhook endpoint; Telegram does not need to call back into the bridge.
+The bridge is a standalone Go service built on Fiber and Uber Fx. It stores reply mappings in an embedded bbolt database and talks to Telegram through the Bot API. It polls Telegram for bot updates, so the Android device only needs to reach the bridge's webhook endpoint; Telegram does not need to call back into the bridge.
 
 <div class="grid cards" markdown>
 
@@ -87,6 +88,9 @@ docker run -d --name telegram-bridge \
 
 !!! note "Container Bind Address"
     The service defaults to `127.0.0.1:3000`, which is only reachable inside the container. Set `HTTP__ADDRESS=0.0.0.0:3000` so the published port works.
+
+!!! note "Persist Reply Mappings"
+    The image declares `/app/data` as a volume, but Docker does not reuse an anonymous volume when the container is recreated. Mount a named volume (`telegram-bridge-data`) on every start, or the bbolt file holding the reply mappings is lost with the container.
 
 #### Option B: Pre-built Binary
 
@@ -134,34 +138,35 @@ mkdir -p data
 
 Configuration is loaded from an optional YAML file (path in `CONFIG_PATH`), then an optional `.env` file in the working directory, then the real process environment variables. Later sources override earlier ones. Key names use `__` for nesting and are case-insensitive.
 
-| Variable                        | Default                          | Description                                                              |
-| ------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| **HTTP**                        |                                  |                                                                          |
-| `HTTP__ADDRESS`                 | `127.0.0.1:3000`                 | Address the HTTP server binds to.                                        |
-| `HTTP__PROXY_HEADER`            | `X-Forwarded-For`                | Header used to resolve the real client IP behind a proxy.                |
-| `HTTP__PROXIES`                 | `[]`                             | JSON array of trusted proxy IPs.                                         |
-| `HTTP__OPENAPI__ENABLED`        | `true`                           | Serve the Swagger UI and API document under `/api/v1/docs`.              |
-| `HTTP__OPENAPI__PUBLIC_HOST`    | *(empty)*                        | Host advertised in the OpenAPI document; inferred when empty.            |
-| `HTTP__OPENAPI__PUBLIC_PATH`    | *(empty)*                        | Base path advertised in the OpenAPI document; inferred when empty.       |
-| **Telegram**                    |                                  |                                                                          |
-| `TELEGRAM__TOKEN`               | *(empty)*                        | Bot token from @BotFather. Required.                                     |
-| `TELEGRAM__PROXY_URL`           | *(empty)*                        | SOCKS5 proxy for Telegram traffic (`socks5://` or `socks5h://` only).    |
-| **Bridge**                      |                                  |                                                                          |
-| `BRIDGE__CHAT_ID`               | `0`                              | Telegram chat that receives forwarded messages. Zero means unconfigured. |
-| **SMSGate**                     |                                  |                                                                          |
-| `SMSGATE__WEBHOOK__SIGNING_KEY` | *(empty)*                        | Signing key shared with the SMSGate app. Empty rejects all webhooks.     |
-| `SMSGATE__BASE_URL`             | *(empty)*                        | SMSGate API base URL for replies; empty uses the public API.             |
-| `SMSGATE__USERNAME`             | *(empty)*                        | Basic-auth user for the reply path.                                      |
-| `SMSGATE__PASSWORD`             | *(empty)*                        | Basic-auth password for the reply path. Secret.                          |
-| **Bot**                         |                                  |                                                                          |
-| `BOT__ALLOWED_USER_IDS`         | `[]`                             | JSON array of Telegram user IDs allowed to reply. Empty fails closed.    |
-| **Cache**                       |                                  |                                                                          |
-| `CACHE__URL`                    | `memory://`                      | Cache backend for webhook de-duplication by envelope id.                 |
-| `CACHE__SWEEP_INTERVAL`         | `1m`                             | How often expired cache entries are evicted.                             |
-| **Storage**                     |                                  |                                                                          |
-| `STORAGE__URL`                  | `bolt://data/telegram-bridge.db` | Embedded bbolt database holding reply mappings.                          |
-| **Special**                     |                                  |                                                                          |
-| `CONFIG_PATH`                   | *(empty)*                        | Path to an optional YAML configuration file.                             |
+| Variable                        | Default                          | Description                                                                |
+| ------------------------------- | -------------------------------- | ------------------------------------------------------------------------   |
+| **HTTP**                        |                                  |                                                                            |
+| `HTTP__ADDRESS`                 | `127.0.0.1:3000`                 | Address the HTTP server binds to.                                          |
+| `HTTP__PROXY_HEADER`            | `X-Forwarded-For`                | Header used to resolve the real client IP behind a proxy.                  |
+| `HTTP__PROXIES`                 | `[]`                             | JSON array of trusted proxy IPs.                                           |
+| `HTTP__OPENAPI__ENABLED`        | `true`                           | Serve the Swagger UI and API document under `/api/v1/docs`.                |
+| `HTTP__OPENAPI__PUBLIC_HOST`    | *(empty)*                        | Host advertised in the OpenAPI document; inferred when empty.              |
+| `HTTP__OPENAPI__PUBLIC_PATH`    | *(empty)*                        | Base path advertised in the OpenAPI document; inferred when empty.         |
+| **Telegram**                    |                                  |                                                                            |
+| `TELEGRAM__TOKEN`               | *(empty)*                        | Bot token from @BotFather. Required.                                       |
+| `TELEGRAM__PROXY_URL`           | *(empty)*                        | SOCKS5 proxy for Telegram traffic (`socks5://` or `socks5h://` only).      |
+| `TELEGRAM__TIMEOUT`             | `30s`                            | Bot API request timeout; must exceed the 8s long-poll hold.                |
+| **Bridge**                      |                                  |                                                                            |
+| `BRIDGE__CHAT_ID`               | `0`                              | Telegram chat that receives forwarded messages. Zero means unconfigured.   |
+| **SMSGate**                     |                                  |                                                                            |
+| `SMSGATE__WEBHOOK__SIGNING_KEY` | *(empty)*                        | Signing key shared with the SMSGate app. Empty rejects all webhooks.       |
+| `SMSGATE__BASE_URL`             | *(empty)*                        | SMSGate API base URL for replies; empty uses the public API.               |
+| `SMSGATE__USERNAME`             | *(empty)*                        | Basic-auth user for the reply path.                                        |
+| `SMSGATE__PASSWORD`             | *(empty)*                        | Basic-auth password for the reply path. Secret.                            |
+| **Bot**                         |                                  |                                                                            |
+| `BOT__ALLOWED_USER_IDS`         | `[]`                             | JSON array of Telegram user IDs allowed to reply. Empty fails closed.      |
+| **Cache**                       |                                  |                                                                            |
+| `CACHE__URL`                    | `memory://`                      | De-dup cache backend: `memory://` (per-process) or `redis://` (Redis 7.4+).|
+| `CACHE__SWEEP_INTERVAL`         | `1m`                             | How often expired cache entries are evicted.                               |
+| **Storage**                     |                                  |                                                                            |
+| `STORAGE__URL`                  | `bolt://data/telegram-bridge.db` | Embedded bbolt database holding reply mappings.                            |
+| **Special**                     |                                  |                                                                            |
+| `CONFIG_PATH`                   | *(empty)*                        | Path to an optional YAML configuration file.                               |
 
 Custom `STORAGE__URL` values require their parent directory to exist. The `mkdir -p data` steps above create only the default `data` directory.
 
@@ -234,7 +239,7 @@ The bridge rejects requests whose timestamp is more than 5 minutes from its cloc
 
 Reply to a message the bridge forwarded into Telegram, with text as the reply body, and the bridge queues an SMS back to the original sender through the SMSGate API. A queued send is acknowledged with `Sent to <phone> (SMSGate message id: <id>)`. A reply without text, or to a message that is no longer mapped, gets a short explanation instead.
 
-Replies are restricted to the numeric Telegram user IDs in `BOT__ALLOWED_USER_IDS`. An empty list fails closed: no reply can send an SMS, and a startup warning names the setting. `/start` still answers any user. The mapping from Telegram message to sender is stored in the embedded bbolt database with an expiry, so replying to an old message reports that it is no longer a forwarded SMS.
+Replies are restricted to the numeric Telegram user IDs in `BOT__ALLOWED_USER_IDS`. An empty list fails closed: no reply can send an SMS, and a startup warning names the setting. `/start` still answers any user. The mapping from Telegram message to sender is stored in the embedded bbolt database with a 7-day expiry; every part of a split message has its own mapping, so replying to any part works. Once the mapping expires, or the message was not forwarded by this service, replying reports that it is no longer a forwarded SMS.
 
 Reply credentials come from `SMSGATE__BASE_URL`, `SMSGATE__USERNAME`, and `SMSGATE__PASSWORD`. Missing credentials do not stop webhook forwarding — only the reply path fails.
 
@@ -292,13 +297,13 @@ services:
     image: ghcr.io/android-sms-gateway/telegram-bridge:latest
     ports:
       - "3000:3000"
+    volumes:
+      - telegram-bridge-data:/app/data
     environment:
       - HTTP__ADDRESS=0.0.0.0:3000
       - TELEGRAM__TOKEN=${TELEGRAM__TOKEN}
       - BRIDGE__CHAT_ID=${BRIDGE__CHAT_ID}
       - SMSGATE__WEBHOOK__SIGNING_KEY=${SMSGATE__WEBHOOK__SIGNING_KEY}
-    volumes:
-      - telegram-bridge-data:/app/data
     restart: unless-stopped
 
 volumes:
