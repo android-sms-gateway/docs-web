@@ -213,6 +213,7 @@ The SMSGate app fully supports Android 15 (API level 35) and higher. However, th
 
     On Android 15+, Google Play Protect may block APK installation because the app is not distributed via Google Play.
     Follow the [installation guide](../installation.md#installing-from-apk) for the step-by-step APK flow, including the Play Protect fallback.
+    A **"Harmful app blocked"** dialog is a different warning — it can also appear when updating an already-installed app. See the [installation guide](../installation.md#installing-from-apk) for how to verify the download and install anyway.
 
     !!! warning "Security Note"
         Only disable Play Protect temporarily for the installation. Re-enable it immediately after the app is installed, and download APKs only from the official GitHub releases page.
