@@ -25,8 +25,9 @@ Grant the following permissions for full functionality:
 3. Move the APK file to your Android device.
 4. Access **Settings** > **Security** or **Privacy** on your device.
 5. Activate **Unknown sources** to allow installations from non-Play Store sources.
-6. :warning: **For Android 15+ users**:  
-    If Play Protect blocks the APK, temporarily disable it:
+6. :warning: **If Play Protect blocks the APK**:
+   - If the dialog says **"Harmful app blocked"** (this can also happen when updating an already-installed app): first verify the downloaded file's SHA-256 matches the digest shown on the [Releases page](https://github.com/capcom6/android-sms-gateway/releases) for that version. If it matches and you downloaded it from the official releases page, tap **More details** and choose to install/update anyway. Updating to the latest release may also clear the warning.
+   - **For Android 15+ users**: if installation is blocked for another reason, temporarily turn off **Scan apps with Play Protect**:
        - Open **Google Play Store** → **Profile** → **Play Protect** → **Settings**
        - Turn off **Scan apps with Play Protect**
        - Re-enable it immediately after installation
