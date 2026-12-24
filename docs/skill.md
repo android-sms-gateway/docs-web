@@ -369,7 +369,7 @@ Returned if the message does not exist:
 
 ### Webhook Notification
 
-The `sms:cancelled` webhook event is triggered once when a pending message is cancelled before any part is sent. See the Webhook Event Types section below for the payload structure.
+The `message:cancelled` webhook event is triggered once when a pending message is cancelled before any part is sent. See the Webhook Event Types section below for the payload structure.
 
 ---
 
@@ -464,8 +464,8 @@ Trigger the event:
 - `sms:received`: Send an SMS to the device
 - `sms:data-received`: Send a data SMS to port 53739
 - `mms:received`: Send an MMS message
-- `sms:sent`/`delivered`/`failed`: Send an SMS from the app
-- `sms:cancelled`: Send an SMS via the cloud/private API, then cancel it via `DELETE /3rdparty/v1/messages/{id}` while the message is still pending
+- `message:sent`/`delivered`/`failed`: Send an SMS from the app
+- `message:cancelled`: Send an SMS via the cloud/private API, then cancel it via `DELETE /3rdparty/v1/messages/{id}` while the message is still pending
 - `system:ping`: Enable ping in **Settings > Ping**
 - `app:started`: Start the app
 
@@ -540,7 +540,9 @@ Triggered when an MMS message is received (arrival notification, metadata only �
 }
 ```
 
-#### sms:sent
+Outgoing state changes are reported under the four `message:*` event types below. The legacy `sms:sent`, `sms:delivered`, `sms:failed`, and `sms:cancelled` names are deprecated but still accepted and emitted with identical payloads (dual emission) from app v1.80.4 — earlier app versions emit only the legacy `sms:*` names, so keep those registrations (or upgrade) on older versions. Existing registrations keep working, no migration is required, and no removal is scheduled. Event matching is exact: a registration receives only the name it registered for. Incoming and system events (`sms:received`, `sms:data-received`, `mms:*`, batch variants, `system:ping`, `app:started`) are unchanged.
+
+#### message:sent
 
 Triggered when an outgoing message is successfully sent from the device.
 
@@ -548,7 +550,7 @@ Triggered when an outgoing message is successfully sent from the device.
 ```json
 {
   "deviceId": "ffffffffceb0b1db0000018e937c815b",
-  "event": "sms:sent",
+  "event": "message:sent",
   "id": "Ey6ECgOkVVFjz3CL48B8C",
   "payload": {
     "messageId": "abc123",
@@ -562,7 +564,7 @@ Triggered when an outgoing message is successfully sent from the device.
 }
 ```
 
-#### sms:delivered
+#### message:delivered
 
 Triggered when delivery confirmation is received from the carrier. **Note:** For multipart messages, this fires once for each part.
 
@@ -570,7 +572,7 @@ Triggered when delivery confirmation is received from the carrier. **Note:** For
 ```json
 {
   "deviceId": "ffffffffceb0b1db0000018e937c815b",
-  "event": "sms:delivered",
+  "event": "message:delivered",
   "id": "Ey6ECgOkVVFjz3CL48B8C",
   "payload": {
     "messageId": "abc123",
@@ -583,7 +585,7 @@ Triggered when delivery confirmation is received from the carrier. **Note:** For
 }
 ```
 
-#### sms:failed
+#### message:failed
 
 Triggered when message sending or delivery fails.
 
@@ -591,7 +593,7 @@ Triggered when message sending or delivery fails.
 ```json
 {
   "deviceId": "ffffffffceb0b1db0000018e937c815b",
-  "event": "sms:failed",
+  "event": "message:failed",
   "id": "Ey6ECgOkVVFjz3CL48B8C",
   "payload": {
     "messageId": "abc123",
@@ -605,7 +607,7 @@ Triggered when message sending or delivery fails.
 }
 ```
 
-#### sms:cancelled
+#### message:cancelled
 
 Triggered when a pending message is cancelled before any part is sent.
 
@@ -613,7 +615,7 @@ Triggered when a pending message is cancelled before any part is sent.
 ```json
 {
   "deviceId": "ffffffffceb0b1db0000018e937c815b",
-  "event": "sms:cancelled",
+  "event": "message:cancelled",
   "id": "Ey6ECgOkVVFjz3CL48B8C",
   "payload": {
     "messageId": "abc123",
@@ -741,9 +743,9 @@ For messages longer than standard limits (160 chars GSM-7 or 70 chars Unicode), 
 | Event | Behavior |
 |-------|----------|
 | `sms:received` | Triggered once after all parts are received and assembled |
-| `sms:sent` | Triggered once when all parts are sent; `partsCount` indicates number of parts |
-| `sms:delivered` | Triggered once **for each individual part** |
-| `sms:failed` | Triggered once if any part fails |
+| `message:sent` | Triggered once when all parts are sent; `partsCount` indicates number of parts |
+| `message:delivered` | Triggered once **for each individual part** |
+| `message:failed` | Triggered once if any part fails |
 
 **Deduplication tip:** Use `messageId` to group related delivery reports. Consider message fully delivered when you've received confirmations for all expected parts.
 
@@ -823,7 +825,7 @@ curl -X POST -u "username:password" \
 
 - A valid MMS requires a non-empty `text` or at least one attachment; `subject`/`text`/`name`/`attachments` are omitted when empty, `data` is base64.
 - No MIME allowlist or size limit is enforced server-side; carrier limits apply.
-- Outbound MMS status uses the EXISTING `sms:sent`/`sms:failed`/`sms:cancelled` events emitted directly by the app with the standard payloads — there are NO `mms:*` outbound events. `Sent` is terminal for MMS (`sms:delivered` never fires). Incoming `mms:received`/`mms:downloaded` events are unchanged.
+- Outbound MMS status uses the `message:sent`/`message:failed`/`message:cancelled` events emitted directly by the app with the standard payloads (deprecated legacy `sms:*` counterparts still emitted) — there are NO `mms:*` outbound events. `Sent` is terminal for MMS (`message:delivered` never fires). Incoming `mms:received`/`mms:downloaded` events are unchanged.
 
 **Prerequisites:**
 - `RECEIVE_MMS` permission granted

@@ -151,7 +151,7 @@ Each message part is:
 - Processed separately at the network level
 - Delivered with its own confirmation receipt
 
-You'll receive separate `sms:delivered` events for each part, but they share the same:
+You'll receive separate `message:delivered` events for each part, but they share the same:
 
 - `messageId` (links all parts to the original message)
 - `sender` (device's phone number that sent the message)

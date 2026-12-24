@@ -33,7 +33,7 @@ Both options are part of the SMSGate ecosystem and offer REST integration, webho
 - **Modem bring-up** — `AT`, `ATE0`, `AT+CMEE=1`, `AT+CMGF=0` (PDU), `AT+CNMI=2,1,0,1,0`, gated on `AT+CPIN?` reporting READY, with reconnect handling and a periodic `AT+CMGL=4` retained-entry sweep.
 - **Outgoing SMS** — persistent FIFO queue (`202 Accepted` plus `Location`), automatic GSM-7/UCS-2 concatenation, E.164 validation, `scheduleAt`/`validUntil` scheduling, and cancellation.
 - **Incoming SMS** — `+CMTI` → `AT+CMGR` → inbox → `AT+CMGD`, with multi-part reassembly, deduplication, inbox listing, and webhook replay for SMS only (DATA_SMS rows cannot be replayed via `/api/v1/inbox/refresh`).
-- **Webhooks** — registry API, HMAC-SHA256 signing, and a persistent queue with exponential retry. Events: `sms:sent`, `sms:delivered`, `sms:failed`, `sms:cancelled`, `sms:received`, `sms:data-received`, `app:started`, `system:ping`.
+- **Webhooks** — registry API, HMAC-SHA256 signing, and a persistent queue with exponential retry. Events: `message:sent`, `message:delivered`, `message:failed`, `message:cancelled` (legacy `sms:*` outgoing names are deprecated but still emitted from v0.4.0; earlier releases emit only the `sms:*` names), `sms:received`, `sms:data-received`, `app:started`, `system:ping`.
 - **Operations** — Prometheus `/metrics`, signal-quality polling, health endpoints, and a Settings API for the ping interval and webhook retry count.
 
 !!! note "Basic auth"
