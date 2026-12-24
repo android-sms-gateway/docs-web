@@ -592,7 +592,7 @@ Recipients:
 ```text
 ID                                    EVENT          URL                              DEVICE ID
 123e4567-e89b-12d3-a456-426614174000  sms:received   https://example.com/webhook      dev-abc
-def45678-e89b-12d3-a456-426614174000  sms:sent       https://example.com/other        -
+def45678-e89b-12d3-a456-426614174000  message:sent    https://example.com/other        -
 ```
 
 ## 📚 See Also

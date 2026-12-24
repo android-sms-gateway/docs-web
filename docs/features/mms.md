@@ -14,7 +14,7 @@ Two distinct MMS webhook events fire at different stages of incoming message del
 - **`mms:received`** — Fires when the MMS **notification** (WAP push) arrives, before the message is downloaded. Provides metadata only (transaction ID, subject, size, content class).
 - **`mms:downloaded`** — Fires when the MMS has been **fully downloaded** to the device. Includes the message body, subject, and attachments with base64-encoded content.
 
-Outgoing MMS delivery status is reported through the existing outbound SMS webhook events (`sms:sent`, `sms:failed`, `sms:cancelled`) — see [Delivery Status and Webhooks](#delivery-status-and-webhooks).
+Outgoing MMS delivery status is reported through the standard outgoing webhook events (`message:sent`, `message:failed`, `message:cancelled`; legacy `sms:*` names are deprecated but still emitted) — see [Delivery Status and Webhooks](#delivery-status-and-webhooks).
 
 ## 📨 Sending MMS Messages
 
@@ -225,8 +225,8 @@ Outgoing MMS messages follow the same [message lifecycle](./status-tracking.md#m
 
 Status reporting for outbound MMS differs from SMS in two important ways:
 
-- **No delivery receipts on Android**: `Sent` is the terminal success state for MMS — there is no `Delivered` state and no `sms:delivered` event for MMS messages.
-- **Status arrives via the existing `sms:*` events**: the Android app reports outbound MMS results **directly** with the standard, fixed payloads of the existing `sms:sent`, `sms:failed`, and `sms:cancelled` events. There are **no `mms:*` outbound events** and no server-side MMS webhook changes — register webhooks for `sms:sent`, `sms:failed`, and `sms:cancelled` to track outgoing MMS.
+- **No delivery receipts on Android**: `Sent` is the terminal success state for MMS — there is no `Delivered` state and no `message:delivered` event for MMS messages.
+- **Status arrives via the outgoing `message:*` events**: the Android app reports outbound MMS results **directly** with the standard, fixed payloads of the `message:sent`, `message:failed`, and `message:cancelled` events (the deprecated legacy `sms:*` counterparts are still emitted alongside them). There are **no `mms:*` outbound events** and no server-side MMS webhook changes — register webhooks for `message:sent`, `message:failed`, and `message:cancelled` to track outgoing MMS.
 
 Incoming MMS events (`mms:received`, `mms:downloaded`) are unchanged.
 
@@ -332,7 +332,7 @@ See also the [MMS `messageId` warning in the webhook events reference](./webhook
 
 - **`mms:received` Metadata Only**: The arrival notification provides metadata only — no message text or attachment content is included
 - **`mms:downloaded` Attachment Size**: Large attachments may impact webhook payload size and delivery performance. The attachment `size` and `data` fields may be `null` if the content is unavailable
-- **No Delivery Receipts**: Android does not provide delivery receipts for MMS — `Sent` is the terminal success state and `sms:delivered` never fires
+- **No Delivery Receipts**: Android does not provide delivery receipts for MMS — `Sent` is the terminal success state and `message:delivered` never fires
 - **Outgoing Attachments Not Downloadable**: The server exposes no endpoint to download attachments of outgoing messages
 - **Carrier Dependencies**: Functionality varies by mobile carrier and network conditions
 

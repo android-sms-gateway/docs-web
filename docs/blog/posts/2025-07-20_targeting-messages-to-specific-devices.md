@@ -71,7 +71,7 @@ curl -X POST https://api.sms-gate.app/3rdparty/v1/messages \
     ```json
     {
       "url": "https://your-server.com/alerts",
-      "event": "sms:sent",
+      "event": "message:sent",
       "deviceId": "yVULogr4Y1ksRfnos1Dsw"
     }
     ```

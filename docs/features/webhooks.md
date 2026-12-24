@@ -48,7 +48,7 @@ Webhooks offer a powerful mechanism to receive real-time notifications of events
     - `simNumber`: SIM index (nullable)
     - `receivedAt`: Local timestamp
 
-- :outbox_tray: **sms:sent**
+- :outbox_tray: **message:sent**
     - `messageId`: Unique ID
     - `sender` ⭐: Device's phone number
     - `recipient` 📍: Recipient's phone number
@@ -56,14 +56,14 @@ Webhooks offer a powerful mechanism to receive real-time notifications of events
     - `partsCount`: Number of message parts
     - `sentAt`: Local timestamp
 
-- :white_check_mark: **sms:delivered**
+- :white_check_mark: **message:delivered**
     - `messageId`: Unique ID
     - `sender` ⭐: Device's phone number
     - `recipient` 📍: Recipient's phone number
     - `simNumber`: SIM index (nullable)
     - `deliveredAt`: Local timestamp
 
-- :x: **sms:failed**
+- :x: **message:failed**
     - `messageId`: Unique ID
     - `sender` ⭐: Device's phone number
     - `recipient` 📍: Recipient's phone number
@@ -71,7 +71,7 @@ Webhooks offer a powerful mechanism to receive real-time notifications of events
     - `reason`: Error details
     - `failedAt`: Local timestamp
 
-- :no_entry: **sms:cancelled**
+- :no_entry: **message:cancelled**
     - `messageId`: Unique ID
     - `sender` ⭐: Device's phone number
     - `recipient` 📍: Recipient's phone number
@@ -86,12 +86,15 @@ Webhooks offer a powerful mechanism to receive real-time notifications of events
 
 </div>
 
-!!! note "Outbound MMS Status Uses `sms:*` Events"
-    Sending MMS messages reuses the **existing outbound events** — there are no `mms:*` outbound events and no server-side webhook changes. When the device finishes an outgoing MMS it reports the outcome **directly** with the standard fixed payload of the existing events:
+!!! note "Legacy `sms:*` Outgoing Names Are Deprecated"
+    `message:sent`, `message:delivered`, `message:failed`, and `message:cancelled` are **the** outgoing webhook events. The legacy `sms:sent`, `sms:delivered`, `sms:failed`, and `sms:cancelled` names are deprecated but still fully supported: every outgoing state change emits **both** names with identical payloads (dual emission), so existing registrations keep working unchanged — there is no data migration and no removal is scheduled. Event matching stays exact: a registration receives only the name it registered for. All other events (`sms:received`, `sms:data-received`, `mms:*` and its batch variants, `system:ping`, `app:started`) are unchanged.
+
+!!! note "Outbound MMS Status Uses `message:*` Events"
+    Sending MMS messages reuses the **existing outbound events** — there are no `mms:*` outbound events and no server-side webhook changes. When the device finishes an outgoing MMS it reports the outcome **directly** with the standard fixed payload of the outgoing events:
     
-    - `sms:sent` — the MMS was handed to the carrier successfully. **This is the terminal success state for MMS**: Android provides no delivery receipts for MMS, so `sms:delivered` never fires for MMS messages.
-    - `sms:failed` — the MMS could not be sent (payload includes `reason`).
-    - `sms:cancelled` — the pending MMS was cancelled before sending (for example via `DELETE /3rdparty/v1/messages/{id}`).
+    - `message:sent` — the MMS was handed to the carrier successfully. **This is the terminal success state for MMS**: Android provides no delivery receipts for MMS, so `message:delivered` never fires for MMS messages.
+    - `message:failed` — the MMS could not be sent (payload includes `reason`).
+    - `message:cancelled` — the pending MMS was cancelled before sending (for example via `DELETE /3rdparty/v1/messages/{id}`).
     
     The payloads carry the same fields as for SMS (`messageId` refers to the outgoing message ID returned by `POST /3rdparty/v1/messages`). Incoming MMS events (`mms:received`, `mms:downloaded`) are unchanged. See [MMS Support](./mms.md#delivery-status-and-webhooks) for details.
 
@@ -167,7 +170,7 @@ Batch webhooks are available for:
 ```
 
 !!! note "`sender` and `recipient` May Be `null`"
-    For inbound events (`sms:received`, `sms:data-received`, `mms:received`, `mms:downloaded`), `recipient` represents the device's own phone number and can be `null` if the app lacks `READ_PHONE_STATE` permission or the carrier doesn't provide the number. For outbound events like `sms:delivered`, `recipient` is always the recipient's number. `sender` (the device's own number) may similarly be `null` for outbound events if the device number is unavailable.
+    For inbound events (`sms:received`, `sms:data-received`, `mms:received`, `mms:downloaded`), `recipient` represents the device's own phone number and can be `null` if the app lacks `READ_PHONE_STATE` permission or the carrier doesn't provide the number. For outbound events like `message:delivered`, `recipient` is always the recipient's number. `sender` (the device's own number) may similarly be `null` for outbound events if the device number is unavailable.
 
 ## Prerequisites ✅
 
@@ -273,8 +276,8 @@ In Cloud and Private modes, please allow some time for the webhooks list to sync
 - `sms:data-received`: Send a data SMS to port 53739.
 - `mms:received`: Send an MMS message to the device.
 - `mms:downloaded`: Wait for the MMS to fully download (fires automatically after `mms:received` when download completes).
-- `sms:sent`/`delivered`/`failed`: Send an SMS *or MMS* from the app to trigger these events (for MMS, `sms:delivered` never fires).
-- `sms:cancelled`: Send an SMS or MMS via the cloud/private API, then cancel it via `DELETE /3rdparty/v1/messages/{id}` while the message is still pending.
+- `message:sent`/`delivered`/`failed`: Send an SMS *or MMS* from the app to trigger these events (for MMS, `message:delivered` never fires).
+- `message:cancelled`: Send an SMS or MMS via the cloud/private API, then cancel it via `DELETE /3rdparty/v1/messages/{id}` while the message is still pending.
 - `system:ping`: Enable the ping feature in the app’s **Settings > Ping**.
 - `app:started`: Restart the app.
 
@@ -367,11 +370,11 @@ Your server will receive a POST request with a payload like:
     }
     ```
 
-=== "sms:sent"
+=== "message:sent"
     ```json
     {
       "deviceId": "ffffffffceb0b1db0000018e937c815b",
-      "event": "sms:sent",
+      "event": "message:sent",
       "id": "Ey6ECgOkVVFjz3CL48B8C",
       "payload": {
         "messageId": "msg-456",
@@ -385,11 +388,11 @@ Your server will receive a POST request with a payload like:
     }
     ```
 
-=== "sms:delivered"
+=== "message:delivered"
     ```json
     {
       "deviceId": "ffffffffceb0b1db0000018e937c815b",
-      "event": "sms:delivered",
+      "event": "message:delivered",
       "id": "Ey6ECgOkVVFjz3CL48B8C",
       "payload": {
         "messageId": "msg-789",
@@ -402,11 +405,11 @@ Your server will receive a POST request with a payload like:
     }
     ```
 
-=== "sms:failed"
+=== "message:failed"
     ```json
     {
       "deviceId": "ffffffffceb0b1db0000018e937c815b",
-      "event": "sms:failed",
+      "event": "message:failed",
       "id": "Ey6ECgOkVVFjz3CL48B8C",
       "payload": {
         "messageId": "msg-000",
@@ -420,11 +423,11 @@ Your server will receive a POST request with a payload like:
     }
     ```
 
-=== "sms:cancelled"
+=== "message:cancelled"
     ```json
     {
       "deviceId": "ffffffffceb0b1db0000018e937c815b",
-      "event": "sms:cancelled",
+      "event": "message:cancelled",
       "id": "Ey6ECgOkVVFjz3CL48B8C",
       "payload": {
         "messageId": "msg-456",
@@ -545,10 +548,10 @@ When sending SMS messages longer than the standard limits (160 characters for GS
 | Event           | Behavior                                                                                                                          |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `sms:received`  | Triggered once after all parts of an incoming multipart message are received and assembled                                        |
-| `sms:sent`      | Triggered once when all parts of the outgoing message are successfully sent, the `partsCount` field is set to the number of parts |
-| `sms:delivered` | Triggered once **for each individual part** of the message                                                                        |
-| `sms:failed`    | Triggered once if any part of the message fails to send or deliver; other parts may still succeed                                 |
-| `sms:cancelled` | Triggered once when the pending message is cancelled before any part is sent                                                      |
+| `message:sent`      | Triggered once when all parts of the outgoing message are successfully sent, the `partsCount` field is set to the number of parts |
+| `message:delivered` | Triggered once **for each individual part** of the message                                                                        |
+| `message:failed`    | Triggered once if any part of the message fails to send or deliver; other parts may still succeed                                 |
+| `message:cancelled` | Triggered once when the pending message is cancelled before any part is sent                                                      |
 
 !!! tip "Handling Multipart Delivery Reports"
     To avoid processing duplicate deliveries in your webhook handler:

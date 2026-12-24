@@ -44,7 +44,7 @@ AT Gateway handles **SMS and DATA_SMS** only. MMS is never received over AT comm
 - **Modem bring-up** - `AT`, `ATE0`, `AT+CMEE=1`, `AT+CMGF=0` (PDU), `AT+CNMI=2,1,0,1,0`, gated on `AT+CPIN?` reporting READY, with reconnect handling and a periodic retained-entry sweep.
 - **Outgoing SMS** - persistent FIFO queue (`202 Accepted` plus `Location`), automatic GSM-7/UCS-2 concatenation, E.164 validation, `scheduleAt`/`validUntil` scheduling, and cancellation.
 - **Incoming SMS** - `+CMTI` to `AT+CMGR` to inbox to `AT+CMGD`, with multi-part reassembly, deduplication, inbox listing, and webhook replay for SMS only (DATA_SMS rows cannot be replayed via `/api/v1/inbox/refresh`).
-- **Webhooks** - registry API, HMAC-SHA256 signing, and a persistent queue with exponential retry. Events include `sms:sent`, `sms:delivered`, `sms:failed`, `sms:cancelled`, `sms:received`, `sms:data-received`, `app:started`, and `system:ping`.
+- **Webhooks** - registry API, HMAC-SHA256 signing, and a persistent queue with exponential retry. Events include `message:sent`, `message:delivered`, `message:failed`, `message:cancelled` (legacy `sms:*` outgoing names are deprecated but still emitted), `sms:received`, `sms:data-received`, `app:started`, and `system:ping`.
 - **Operations** - Prometheus `/metrics`, signal-quality polling, health endpoints, and a Settings API for the ping interval and webhook retry count.
 
 Every `/api/v1` route requires HTTP Basic credentials (user `sms` by default), so set a strong password and require HTTPS through a reverse proxy or another encrypted transport before exposing the API beyond localhost.
