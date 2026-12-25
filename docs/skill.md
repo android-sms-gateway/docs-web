@@ -540,7 +540,7 @@ Triggered when an MMS message is received (arrival notification, metadata only �
 }
 ```
 
-Outgoing state changes are reported under the four `message:*` event types below. The legacy `sms:sent`, `sms:delivered`, `sms:failed`, and `sms:cancelled` names are deprecated but still accepted and emitted with identical payloads (dual emission) — existing registrations keep working, no migration is required, and no removal is scheduled. Event matching is exact: a registration receives only the name it registered for. Incoming and system events (`sms:received`, `sms:data-received`, `mms:*`, batch variants, `system:ping`, `app:started`) are unchanged.
+Outgoing state changes are reported under the four `message:*` event types below. The legacy `sms:sent`, `sms:delivered`, `sms:failed`, and `sms:cancelled` names are deprecated but still accepted and emitted with identical payloads (dual emission) from app v1.80.4 — earlier app versions emit only the legacy `sms:*` names, so keep those registrations (or upgrade) on older versions. Existing registrations keep working, no migration is required, and no removal is scheduled. Event matching is exact: a registration receives only the name it registered for. Incoming and system events (`sms:received`, `sms:data-received`, `mms:*`, batch variants, `system:ping`, `app:started`) are unchanged.
 
 #### message:sent
 
