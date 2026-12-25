@@ -11,6 +11,6 @@ Yes, you can get incoming messages asynchronously via the `sms:received` webhook
 
 ## Can I use a `GET` request to read messages?
 
-No, synchronous reading of messages is not supported due to privacy policy. 
+The device-local `/inbox` endpoints are only available in Local Server Mode, so there is no equivalent synchronous read from the device in Cloud mode.
 
-One of the goals of the app is to maintain the same API for any mode. To implement this kind of endpoint in Cloud mode, the application would need to upload all messages from the device to the server. However, storing all of the messages of all users on the server is not secure with the current app design. We're working on additional security measures that will allow this type of access to the messages with a sufficient privacy level, but there is no timeline for this feature.
+Since v1.76.0, the app can upload its inbox to the cloud server as encrypted batches — the server stores the device's opaque encryption envelope and never sees plaintext. New messages require an encryption passphrase set under **Settings → Encryption → Passphrase**; without it, the app does not queue new messages for upload and logs an ERROR ("Failed to prepare inbox upload"). Entries already queued while a passphrase was set can still upload after the passphrase is removed. The uploaded inbox can then be listed, filtered, and paginated through the `/3rdparty/v1/inbox` API with the `inbox:list` scope, and individual attachments can be read with `inbox:read`. See [Reading Messages](../features/reading-messages.md) for the local endpoints and [Authentication](../integration/authentication.md) for the inbox scopes.
