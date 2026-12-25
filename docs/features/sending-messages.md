@@ -185,7 +185,7 @@ If the message was not in `Pending` state, the API returns `409 Conflict` with a
     - Data messages require app v1.40.0+ and server v1.24.0+
     - Scheduled messages require app v1.41.0+ and server v1.25.0+
     - MMS messages require a non-empty `text` or at least one attachment; attachment `data` is base64-encoded
-    - MMS delivery status arrives via the existing `sms:sent`/`sms:failed`/`sms:cancelled` webhooks; there are no `mms:*` outbound events and no `Delivered` state for MMS
+    - MMS delivery status arrives via the `message:sent`/`message:failed`/`message:cancelled` webhooks (legacy `sms:*` names are deprecated but still emitted); there are no `mms:*` outbound events and no `Delivered` state for MMS
 
 ## 💻 Code Examples
 

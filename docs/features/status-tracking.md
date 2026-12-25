@@ -13,7 +13,7 @@ The app allows you to track the status of messages using multiple methods.
 === ":material-cloud: Webhooks"
     ```json title="Sample Webhook Payload"
     {
-      "event": "sms:failed",
+      "event": "message:failed",
       "payload": {
         "messageId": "zXDYfTmTVf3iMd16zzdBj",
         "sender": "+1234567890",
